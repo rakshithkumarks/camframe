@@ -1,4 +1,4 @@
-# Home Hub — Multi-Camera Dashboard & Smart Photo Frame
+# camframe — Multi-Camera Hub & Smart Photo Frame
 
 An always-on, self-hosted local camera hub and smart photo frame powered by [`go2rtc`](https://github.com/AlexxIT/go2rtc). Turn any spare Android tablet into a 24/7 display that:
 
@@ -113,8 +113,8 @@ No Gradle or Android Studio is required — only **JDK 11+** and the **Android S
 ### Build Steps (Windows PowerShell)
 1. Clone this repository:
    ```powershell
-   git clone https://github.com/rakshithkumarks/home-hub-cameras-photo-frame.git
-   cd home-hub-cameras-photo-frame
+   git clone https://github.com/rakshithkumarks/camframe.git
+   cd camframe
    ```
 2. Place `go2rtc_linux_arm64` at:
    ```text
