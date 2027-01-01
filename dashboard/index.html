@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#090d16" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Home Hub</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #162033;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --live: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --accent: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      user-select: none;
+    }
+
+    body.dimmed #app { filter: brightness(0.42); }
+
+    #app {
+      width: 100%; height: 100%;
+      display: grid; grid-template-rows: auto 1fr auto;
+      gap: 10px; padding: 10px 14px;
+      transition: transform 0.8s ease, filter 0.35s ease;
+    }
+
+    body.tab-photos #app { display: block; padding: 0; position: relative; }
+    body.tab-photos header {
+      position: fixed; top: 12px; left: 14px; right: 14px; z-index: 30;
+      background: rgba(7, 11, 20, 0.72); backdrop-filter: blur(14px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    body.tab-photos.hud-hidden header { opacity: 0; transform: translateY(-16px); pointer-events: none; }
+    body.tab-photos #live-view, body.tab-photos footer { display: none; }
+    body.tab-photos #photo-view { display: block; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 14px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(22, 32, 51, 0.9));
+      border: 1px solid var(--border); border-radius: 16px;
+    }
+
+    .clock-group { display: flex; align-items: baseline; gap: 10px; flex-shrink: 0; }
+    #clock { font-size: clamp(1.45rem, 2.8vw, 2.25rem); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+    #ampm { font-size: clamp(0.75rem, 1.1vw, 0.95rem); color: var(--accent); font-weight: 600; margin-left: 3px; }
+    .date-stack { display: flex; flex-direction: column; gap: 1px; }
+    #date { font-size: clamp(0.8rem, 1.15vw, 0.95rem); font-weight: 600; white-space: nowrap; }
+    #subdate { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+
+    .tabs {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px;
+      border-radius: 12px; background: rgba(7, 11, 20, 0.85); border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .tab-btn {
+      appearance: none; cursor: pointer; border: none; background: transparent; color: var(--muted);
+      font-size: 0.8rem; font-weight: 600; padding: 6px 13px; border-radius: 8px; white-space: nowrap;
+    }
+    .tab-btn.active { background: rgba(56, 189, 248, 0.22); color: #e0f2fe; box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45); }
+
+    .controls { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+      border-radius: 999px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border);
+      font-size: 0.76rem; font-weight: 600; white-space: nowrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .dot.live { background: var(--live); box-shadow: 0 0 8px var(--live); animation: pulse 2s infinite; }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .dot.err  { background: var(--err); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+    button.ctrl {
+      appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 0.76rem; font-weight: 600; white-space: nowrap;
+    }
+    button.ctrl:active { transform: scale(0.97); }
+    button.ctrl.active { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+
+    /* Adaptive 1-to-N Camera Grid */
+    main.grid { display: grid; gap: 12px; min-height: 0; }
+    main.grid.count-0 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    main.grid.count-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    main.grid.count-2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    main.grid.count-3, main.grid.count-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+    main.grid.count-5, main.grid.count-6 { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; }
+    main.grid.count-many { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); grid-auto-rows: 1fr; }
+
+    @media (orientation: portrait) {
+      .date-stack { display: none; }
+      main.grid.count-2 { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      main.grid.count-3, main.grid.count-4 { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+    }
+
+    main.grid.focused .cam-card { display: none; }
+    main.grid.focused .cam-card.is-focused { display: flex; }
+    main.grid.focused { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; }
+
+    .cam-card {
+      position: relative; background: #03060c; border: 1px solid var(--border);
+      border-radius: 18px; overflow: hidden; min-height: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .cam-card video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+    .cam-card video.hidden-video { visibility: hidden; }
+
+    .cam-hud-top, .cam-hud-bottom {
+      position: absolute; left: 10px; right: 10px; display: flex; align-items: center;
+      justify-content: space-between; pointer-events: none; z-index: 6;
+    }
+    .cam-hud-top { top: 10px; }
+    .cam-hud-bottom { bottom: 10px; }
+
+    .cam-badge {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px;
+      border-radius: 999px; background: rgba(7, 11, 20, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.12); font-size: 0.8rem; font-weight: 600;
+    }
+    .cam-ip { font-size: 0.72rem; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+    .cam-actions { display: flex; gap: 5px; pointer-events: auto; }
+    .icon-btn {
+      cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(7, 11, 20, 0.78); backdrop-filter: blur(8px);
+      color: var(--text); border-radius: 9px; padding: 5px 9px; font-size: 0.74rem; font-weight: 600;
+    }
+    .icon-btn.active { border-color: var(--accent); color: #bae6fd; }
+    .meta-tag {
+      padding: 4px 9px; border-radius: 8px; background: rgba(7, 11, 20, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.72rem; color: #cbd5e1;
+    }
+
+    .overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 10px; padding: 24px; text-align: center;
+      background: radial-gradient(circle at center, #111a2e, #070b14); z-index: 5;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { font-size: 1.12rem; font-weight: 700; }
+    .overlay p { max-width: 420px; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }
+    .overlay code { background: #0f172a; border: 1px solid var(--border); padding: 2px 6px; border-radius: 6px; color: #bae6fd; font-size: 0.78rem; }
+
+    .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(56, 189, 248, 0.22); border-top-color: var(--accent); animation: spin 0.85s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+    .cta-btn {
+      cursor: pointer; border: 1px solid rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.18);
+      color: #e0f2fe; padding: 10px 18px; border-radius: 12px; font-size: 0.88rem; font-weight: 600;
+    }
+    .cta-btn.secondary { border-color: var(--border); background: var(--surface-2); color: var(--text); }
+
+    /* Photo Frame View */
+    #photo-view { display: none; position: fixed; inset: 0; background: #000; overflow: hidden; z-index: 10; }
+    .slide-layer { position: absolute; inset: 0; opacity: 0; transition: opacity 1.35s cubic-bezier(0.22, 1, 0.36, 1); will-change: opacity; pointer-events: none; }
+    .slide-layer.visible { opacity: 1; }
+    .slide-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(0.42) saturate(1.18); transform: scale(1.06); }
+    .slide-fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    #photo-view.mode-fit .slide-bg, #photo-view.mode-fill .slide-bg { display: none; }
+    #photo-view.mode-fill .slide-fg { object-fit: cover; }
+
+    .photo-scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0) 34%); z-index: 15; }
+    .photo-clock-overlay { position: absolute; left: 28px; bottom: 24px; z-index: 20; pointer-events: none; text-shadow: 0 2px 16px rgba(0,0,0,0.75); }
+    #photo-clock { font-size: clamp(2.6rem, 6vw, 4.4rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    #photo-ampm { font-size: clamp(1rem, 1.8vw, 1.4rem); font-weight: 600; color: #bae6fd; margin-left: 6px; }
+    #photo-date { margin-top: 6px; font-size: clamp(0.95rem, 1.6vw, 1.22rem); color: #e2e8f0; }
+    #photo-weather { margin-top: 3px; font-size: 0.9rem; color: #cbd5e1; }
+
+    .photo-status-pill {
+      position: absolute; right: 22px; bottom: 26px; z-index: 25; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+      background: rgba(7, 11, 20, 0.7); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.18); font-size: 0.82rem; font-weight: 600; color: var(--text);
+    }
+
+    .photo-toolbar {
+      position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 26;
+      display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 14px;
+      background: rgba(7, 11, 20, 0.84); backdrop-filter: blur(14px); border: 1px solid var(--border);
+      transition: opacity 0.35s ease, transform 0.35s ease; flex-wrap: nowrap; max-width: 96vw; overflow-x: auto;
+    }
+    .photo-toolbar button.ctrl { padding: 6px 9px; font-size: 0.74rem; }
+    body.hud-hidden .photo-toolbar { opacity: 0; transform: translate(-50%, 16px); pointer-events: none; }
+
+    .photo-empty {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 14px; padding: 28px; text-align: center;
+      background: radial-gradient(circle at center, #111a2e, #070b14); z-index: 22;
+    }
+    .photo-empty.hidden { display: none; }
+
+    footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 6px 14px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border);
+      border-radius: 12px; font-size: 0.76rem; color: var(--muted); flex-wrap: wrap;
+    }
+    .footer-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .footer-item strong { color: var(--text); font-weight: 600; }
+    #weather-btn { cursor: pointer; background: none; border: none; color: var(--muted); font-size: 0.76rem; }
+    #weather-btn strong { color: var(--text); }
+
+    /* Camera Manager Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(640px, 96vw); max-height: 86vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal h3 { font-size: 1.05rem; }
+    .cam-list-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-grid input {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: #070b14; color: var(--text); font-size: 0.82rem;
+    }
+    .form-grid .full { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="clock-group">
+        <div><span id="clock">--:--:--</span><span id="ampm">--</span></div>
+        <div class="date-stack">
+          <span id="date">Loading…</span>
+          <span id="subdate">Local Network</span>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" id="tab-live" role="tab">Live Cameras</button>
+        <button class="tab-btn" id="tab-photos" role="tab">Photo Frame</button>
+      </div>
+
+      <div class="controls">
+        <div class="pill">
+          <span class="dot warn" id="summary-dot"></span>
+          <span id="summary-text">0/0 Live</span>
+        </div>
+        <button class="ctrl" id="btn-manage" style="display:none">Cameras</button>
+        <button class="ctrl" id="btn-quality">SD</button>
+        <button class="ctrl" id="btn-dim">Dim</button>
+        <button class="ctrl" id="btn-wake">Wake</button>
+      </div>
+    </header>
+
+    <main class="grid count-0" id="live-view">
+      <div class="overlay" id="empty-cams">
+        <h2>No Cameras Configured Yet</h2>
+        <p id="empty-cams-desc">
+          Tap <strong>Scan Network</strong> to automatically discover ONVIF / RTSP cameras on your Wi-Fi, or add one manually. The grid adapts automatically to any number of cameras.
+        </p>
+        <div class="cta-row">
+          <button class="cta-btn" id="btn-scan-empty">Scan Network</button>
+          <button class="cta-btn secondary" id="btn-add-empty">Add Camera</button>
+        </div>
+      </div>
+    </main>
+
+    <section id="photo-view" class="mode-smart">
+      <div class="slide-layer" id="slide-a"><img class="slide-bg" id="slide-a-bg" alt="" /><img class="slide-fg" id="slide-a-fg" alt="" /></div>
+      <div class="slide-layer" id="slide-b"><img class="slide-bg" id="slide-b-bg" alt="" /><img class="slide-fg" id="slide-b-fg" alt="" /></div>
+      <div class="photo-scrim"></div>
+
+      <div class="photo-empty" id="photo-empty">
+        <h2>Set Up Your Photo Frame</h2>
+        <p id="photo-empty-desc">Pick a local folder on your tablet (offline), or paste a Google Photos shared album link (<code>https://photos.app.goo.gl/...</code>).</p>
+        <div class="cta-row">
+          <button class="cta-btn" id="btn-pick-folder-empty">Choose Local Folder</button>
+          <button class="cta-btn secondary" id="btn-gphotos-empty">Add Google Photos Album</button>
+        </div>
+      </div>
+
+      <div class="photo-clock-overlay">
+        <div><span id="photo-clock">--:--</span><span id="photo-ampm">--</span></div>
+        <div id="photo-date">Loading…</div>
+        <div id="photo-weather"></div>
+      </div>
+
+      <div class="photo-toolbar" id="photo-toolbar">
+        <button class="ctrl" id="btn-src-local">Local (0)</button>
+        <button class="ctrl" id="btn-src-gphotos">Google Photos (0)</button>
+        <button class="ctrl" id="btn-pick-folder">Folder…</button>
+        <button class="ctrl" id="btn-gphotos-link">Album Link…</button>
+        <button class="ctrl" id="btn-prev">‹</button>
+        <button class="ctrl active" id="btn-playpause">Pause</button>
+        <button class="ctrl" id="btn-next">›</button>
+        <button class="ctrl" id="btn-interval">15s</button>
+        <button class="ctrl" id="btn-shuffle">Order</button>
+        <button class="ctrl active" id="btn-fit">Smart</button>
+        <button class="ctrl" id="btn-refresh-photos">↻</button>
+      </div>
+
+      <button class="photo-status-pill" id="photo-cam-pill">
+        <span class="dot warn" id="photo-cam-dot"></span>
+        <span id="photo-cam-text">0/0 Live</span>
+      </button>
+    </section>
+
+    <footer>
+      <div class="footer-group">
+        <button id="weather-btn" title="Tap to set city">Weather: <strong>Set City</strong></button>
+        <span class="footer-item">Host: <strong id="host-ip">--</strong></span>
+        <span class="footer-item">Wake Lock: <strong id="wake-status">Off</strong></span>
+      </div>
+      <div class="footer-group">
+        <span class="footer-item">Mode: <strong id="mode-label">Viewer</strong></span>
+        <span class="footer-item">Synced: <strong id="last-sync">--</strong></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Camera Manager Modal (Android App) -->
+  <div class="modal-backdrop" id="cam-modal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>Manage Cameras</h3>
+        <div style="display:flex;gap:6px;">
+          <button class="ctrl active" id="btn-modal-scan">Scan Network</button>
+          <button class="ctrl" id="btn-modal-close">✕</button>
+        </div>
+      </div>
+      <div id="modal-cam-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <hr style="border:none;border-top:1px solid var(--border);" />
+      <h3>Add / Update Camera</h3>
+      <div class="form-grid">
+        <input id="f-name" placeholder="Name (e.g. Front Door)" />
+        <input id="f-ip" placeholder="IP Address (e.g. 192.168.1.10)" />
+        <input id="f-port" placeholder="RTSP Port (554 / 5543)" value="554" />
+        <input id="f-path" placeholder="Stream Path (/stream1)" value="/stream1" />
+        <input id="f-hdpath" placeholder="HD Path (optional)" class="full" />
+        <input id="f-user" placeholder="Username (optional)" />
+        <input id="f-pass" type="password" placeholder="Password (optional)" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="ctrl active" id="btn-save-cam">Save Camera</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const hasBridge = Boolean(window.AndroidApp && window.AndroidApp.isAndroidApp && window.AndroidApp.isAndroidApp());
+    const isAndroidClient = /Android/i.test(navigator.userAgent);
+    const isRemoteViewer = !hasBridge && !['127.0.0.1', 'localhost'].includes(location.hostname);
+    const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+    document.getElementById('subdate').textContent = `Local Network • ${localTz}`;
+    document.getElementById('host-ip').textContent = hasBridge ? 'Hub (:1984)' : (location.host || 'localhost:1984');
+    document.getElementById('mode-label').textContent = hasBridge ? 'Always-On Hub' : (isRemoteViewer ? 'Remote Viewer' : 'Local Browser');
+
+    let quality = localStorage.getItem('cam_quality') || 'sd';
+    let focusedId = null;
+    let activeTab = localStorage.getItem('active_tab') || 'live';
+    let wakeLock = null;
+    let wantWake = true;
+    let shiftIdx = 0;
+
+    // Dynamic camera map: { [id]: { id, name, ip, sd, hd, configured, authRequired, hasPassword, live, pc, lastTime, stallTicks, retryCount, retryTimer } }
+    const cams = {};
+    let cameraOrder = [];
+    let registryMeta = [];
+
+    // -------- Clock --------
+    function updateClock() {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+      }).formatToParts(now);
+      const get = t => (parts.find(p => p.type === t) || {}).value || '';
+      const h = get('hour'), m = get('minute'), s = get('second'), ap = (get('dayPeriod') || '').toUpperCase();
+      document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+      document.getElementById('ampm').textContent = ap;
+      document.getElementById('photo-clock').textContent = `${h}:${m}`;
+      document.getElementById('photo-ampm').textContent = ap;
+      const dateStr = new Intl.DateTimeFormat(undefined, {
+        weekday: 'long', day: 'numeric', month: 'short', year: 'numeric'
+      }).format(now);
+      document.getElementById('date').textContent = dateStr;
+      document.getElementById('photo-date').textContent = dateStr;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // -------- Weather (Open-Meteo, optional user-chosen city) --------
+    async function loadWeather(promptCity = false) {
+      const btn = document.getElementById('weather-btn');
+      const pWeather = document.getElementById('photo-weather');
+      let lat = localStorage.getItem('w_lat');
+      let lon = localStorage.getItem('w_lon');
+      let city = localStorage.getItem('w_city');
+
+      if (promptCity) {
+        const input = prompt('Enter your city name for weather:', city || '');
+        if (!input) return;
+        city = input.trim();
+        lat = lon = null;
+      }
+      if (!city) {
+        btn.innerHTML = 'Weather: <strong>Set City</strong>';
+        pWeather.textContent = '';
+        return;
+      }
+      try {
+        if (!lat || !lon) {
+          const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`);
+          const gj = await g.json();
+          if (gj.results && gj.results[0]) {
+            lat = gj.results[0].latitude; lon = gj.results[0].longitude; city = gj.results[0].name;
+            localStorage.setItem('w_lat', lat); localStorage.setItem('w_lon', lon); localStorage.setItem('w_city', city);
+          } else { btn.innerHTML = 'Weather: <strong>Not Found</strong>'; return; }
+        }
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code&timezone=auto`);
+        const j = await r.json();
+        const c = j.current;
+        const w = codeToText(c.weather_code);
+        btn.innerHTML = `${city}: <strong>${Math.round(c.temperature_2m)}°C</strong> • ${w} • ${c.relative_humidity_2m}% RH`;
+        pWeather.textContent = `${city}: ${Math.round(c.temperature_2m)}°C • ${w} • ${c.relative_humidity_2m}% RH`;
+      } catch { btn.innerHTML = `${city}: <strong>Offline</strong>`; }
+    }
+    function codeToText(c) {
+      if (c === 0) return 'Clear'; if (c <= 3) return 'Partly Cloudy'; if (c <= 48) return 'Fog';
+      if (c <= 67) return 'Rain'; if (c <= 77) return 'Snow'; if (c <= 82) return 'Showers';
+      if (c >= 95) return 'Storm'; return 'Cloudy';
+    }
+    document.getElementById('weather-btn').addEventListener('click', () => loadWeather(true));
+    loadWeather(false);
+    setInterval(() => loadWeather(false), 15 * 60 * 1000);
+
+    // -------- Tabs & Controls --------
+    let hudTimer = null;
+    function showHudTemporarily() {
+      document.body.classList.remove('hud-hidden');
+      if (hudTimer) clearTimeout(hudTimer);
+      if (activeTab === 'photos' && photoList.length > 0) {
+        hudTimer = setTimeout(() => document.body.classList.add('hud-hidden'), 7000);
+      }
+    }
+    function setTab(tab) {
+      activeTab = tab; localStorage.setItem('active_tab', tab);
+      document.getElementById('tab-live').classList.toggle('active', tab === 'live');
+      document.getElementById('tab-photos').classList.toggle('active', tab === 'photos');
+      document.body.classList.toggle('tab-photos', tab === 'photos');
+      if (tab === 'photos') { refreshPhotoState(); showHudTemporarily(); }
+      else { document.body.classList.remove('hud-hidden'); if (hudTimer) clearTimeout(hudTimer); }
+    }
+    document.getElementById('tab-live').addEventListener('click', () => setTab('live'));
+    document.getElementById('tab-photos').addEventListener('click', () => setTab('photos'));
+    document.getElementById('photo-cam-pill').addEventListener('click', (e) => { e.stopPropagation(); setTab('live'); });
+    document.getElementById('photo-view').addEventListener('click', (e) => {
+      if (e.target.closest('.photo-toolbar,.photo-empty,.photo-status-pill')) return;
+      if (document.body.classList.contains('hud-hidden')) showHudTemporarily();
+      else if (photoList.length > 0) document.body.classList.add('hud-hidden');
+    });
+
+    async function requestWake() {
+      const st = document.getElementById('wake-status'), btn = document.getElementById('btn-wake');
+      if (hasBridge) { st.textContent = 'Always On'; btn.classList.add('active'); return; }
+      if (!('wakeLock' in navigator)) { st.textContent = 'Browser setting'; return; }
+      if (!wantWake) { if (wakeLock) { await wakeLock.release(); wakeLock = null; } st.textContent = 'Off'; btn.classList.remove('active'); return; }
+      try { wakeLock = await navigator.wakeLock.request('screen'); st.textContent = 'Active'; btn.classList.add('active'); }
+      catch { st.textContent = 'Tap Wake'; }
+    }
+    document.getElementById('btn-wake').addEventListener('click', () => { wantWake = !wantWake; requestWake(); });
+    document.getElementById('btn-dim').addEventListener('click', (e) => e.currentTarget.classList.toggle('active', document.body.classList.toggle('dimmed')));
+    const btnQuality = document.getElementById('btn-quality');
+    btnQuality.textContent = hasBridge ? 'SD' : quality.toUpperCase();
+    btnQuality.addEventListener('click', () => {
+      if (hasBridge) { alert('Tap the HD button on any camera card for hardware HD playback.'); return; }
+      quality = quality === 'sd' ? 'hd' : 'sd';
+      localStorage.setItem('cam_quality', quality);
+      btnQuality.textContent = quality.toUpperCase();
+      btnQuality.classList.toggle('active', quality === 'hd');
+      cameraOrder.forEach(id => { if (cams[id] && cams[id].configured) connectCam(id); });
+    });
+    requestWake();
+
+    // -------- Dynamic Camera Grid Builder --------
+    function updateGridClass() {
+      const grid = document.getElementById('live-view');
+      const n = cameraOrder.length;
+      grid.classList.remove('count-0','count-1','count-2','count-3','count-4','count-5','count-6','count-many');
+      grid.classList.add(n <= 6 ? `count-${n}` : 'count-many');
+      grid.classList.toggle('focused', Boolean(focusedId && cams[focusedId]));
+      document.getElementById('empty-cams').classList.toggle('hidden', n > 0);
+    }
+
+    function ensureCard(c) {
+      const grid = document.getElementById('live-view');
+      let card = document.getElementById(`card-${c.id}`);
+      if (card) {
+        document.getElementById(`name-${c.id}`).textContent = c.name;
+        document.getElementById(`ip-${c.id}`).textContent = c.ip || '';
+        return;
+      }
+      card = document.createElement('section');
+      card.className = 'cam-card';
+      card.id = `card-${c.id}`;
+      card.innerHTML = `
+        <div class="cam-hud-top">
+          <div class="cam-badge">
+            <span class="dot warn" id="dot-${c.id}"></span>
+            <span id="name-${c.id}">${escapeHtml(c.name)}</span>
+            <span class="cam-ip" id="ip-${c.id}">${escapeHtml(c.ip || '')}</span>
+          </div>
+          <div class="cam-actions">
+            ${hasBridge ? `<button class="icon-btn active" id="hd-${c.id}">HD</button>` : ''}
+            <button class="icon-btn" id="mute-${c.id}">Muted</button>
+            <button class="icon-btn" id="reload-${c.id}">↻</button>
+            <button class="icon-btn" id="focus-${c.id}">⤢</button>
+          </div>
+        </div>
+        <video id="video-${c.id}" class="hidden-video" autoplay playsinline muted poster="${BLANK_POSTER}"></video>
+        <div class="overlay" id="overlay-${c.id}">
+          <div class="spinner"></div><h2>Connecting…</h2>
+        </div>
+        <div class="cam-hud-bottom">
+          <span class="meta-tag" id="status-${c.id}">Connecting…</span>
+          <span class="meta-tag" id="stats-${c.id}">MP4</span>
+        </div>`;
+      grid.appendChild(card);
+
+      document.getElementById(`mute-${c.id}`).addEventListener('click', (e) => {
+        const v = document.getElementById(`video-${c.id}`);
+        v.muted = !v.muted;
+        e.currentTarget.textContent = v.muted ? 'Muted' : 'Audio';
+        e.currentTarget.classList.toggle('active', !v.muted);
+      });
+      document.getElementById(`reload-${c.id}`).addEventListener('click', () => connectCam(c.id));
+      document.getElementById(`focus-${c.id}`).addEventListener('click', (e) => {
+        if (focusedId === c.id) {
+          card.classList.remove('is-focused'); focusedId = null; e.currentTarget.textContent = '⤢';
+        } else {
+          document.querySelectorAll('.cam-card.is-focused').forEach(el => el.classList.remove('is-focused'));
+          card.classList.add('is-focused'); focusedId = c.id; e.currentTarget.textContent = '✕';
+        }
+        updateGridClass();
+      });
+      const hdBtn = document.getElementById(`hd-${c.id}`);
+      if (hdBtn) {
+        hdBtn.addEventListener('click', () => {
+          if (!cams[c.id] || !cams[c.id].configured) return;
+          stopCam(c.id);
+          window.AndroidApp.openNativeHdCamera(c.id, c.name, Boolean(c.hd && c.hd !== c.sd));
+        });
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function setCamState(id, dotClass, statusText, showOverlay, html = null) {
+      const dot = document.getElementById(`dot-${id}`);
+      const ov = document.getElementById(`overlay-${id}`);
+      const vid = document.getElementById(`video-${id}`);
+      if (!dot || !ov || !vid) return;
+      dot.className = `dot ${dotClass}`;
+      document.getElementById(`status-${id}`).textContent = statusText;
+      ov.classList.toggle('hidden', !showOverlay);
+      vid.classList.toggle('hidden-video', showOverlay);
+      if (html !== null) ov.innerHTML = html;
+    }
+
+    function scheduleReconnect(id, reason) {
+      const c = cams[id];
+      if (!c || !c.configured || c.retryTimer) return;
+      const delay = Math.min(2500 + c.retryCount * 1500, 8000);
+      c.retryCount = Math.min(c.retryCount + 1, 5);
+      c.retryTimer = setTimeout(() => { c.retryTimer = null; if (c.configured) connectCam(id); }, delay);
+    }
+
+    function stopCam(id, keepRetry = false) {
+      const c = cams[id]; if (!c) return;
+      if (!keepRetry && c.retryTimer) { clearTimeout(c.retryTimer); c.retryTimer = null; }
+      if (c.pc) { try { c.pc.close(); } catch {} c.pc = null; }
+      const v = document.getElementById(`video-${id}`);
+      if (v) { v.onplaying = v.onerror = v.onended = v.onwaiting = null; try { v.pause(); } catch {} v.srcObject = null; v.removeAttribute('src'); try { v.load(); } catch {} }
+      c.live = false; c.stallTicks = 0;
+    }
+
+    function connectCam(id) {
+      const c = cams[id]; if (!c || !c.configured) return;
+      stopCam(id, true);
+      const stream = (quality === 'hd' && c.hd) ? c.hd : c.sd;
+      document.getElementById(`stats-${id}`).textContent = `${quality.toUpperCase()} • Connecting`;
+      setCamState(id, 'warn', 'Connecting…', true, `<div class="spinner"></div><h2>Connecting to ${escapeHtml(c.name)}…</h2>`);
+
+      if (hasBridge || isAndroidClient || isRemoteViewer) { playMp4(id, stream); return; }
+      playWebRtc(id, stream);
+    }
+
+    async function playWebRtc(id, stream) {
+      const c = cams[id];
+      try {
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        c.pc = pc;
+        pc.addTransceiver('video', { direction: 'recvonly' });
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+        const v = document.getElementById(`video-${id}`);
+        pc.ontrack = (ev) => { if (v.srcObject !== ev.streams[0]) v.srcObject = ev.streams[0]; v.play().catch(() => {}); };
+        pc.onconnectionstatechange = () => {
+          if (c.pc !== pc) return;
+          if (pc.connectionState === 'connected') {
+            c.live = true; c.retryCount = 0; setCamState(id, 'live', 'LIVE', false);
+            document.getElementById(`stats-${id}`).textContent = `${quality.toUpperCase()} • WebRTC`; updateSummary();
+          } else if (pc.connectionState === 'failed') playMp4(id, stream);
+        };
+        const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+        const res = await fetch(`/api/webrtc?src=${encodeURIComponent(stream)}`, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: pc.localDescription.sdp });
+        if (!res.ok) throw new Error();
+        await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+      } catch { playMp4(id, stream); }
+    }
+
+    function playMp4(id, stream) {
+      const c = cams[id]; stopCam(id, true);
+      const v = document.getElementById(`video-${id}`); if (!v) return;
+      v.src = `/api/stream.mp4?src=${encodeURIComponent(stream)}&_=${Date.now()}`;
+      v.onplaying = () => {
+        c.live = true; c.retryCount = 0;
+        if (c.retryTimer) { clearTimeout(c.retryTimer); c.retryTimer = null; }
+        setCamState(id, 'live', 'LIVE', false);
+        document.getElementById(`stats-${id}`).textContent = `${quality.toUpperCase()} • MP4`;
+        updateSummary();
+      };
+      v.onwaiting = () => { if (c.live) { document.getElementById(`dot-${id}`).className = 'dot warn'; document.getElementById(`status-${id}`).textContent = 'Buffering…'; } };
+      v.onended = () => { c.live = false; updateSummary(); scheduleReconnect(id, 'ended'); };
+      v.onerror = () => {
+        c.live = false;
+        setCamState(id, 'warn', 'Reconnecting…', true, `<div class="spinner"></div><h2>Reconnecting to ${escapeHtml(c.name)}…</h2>`);
+        updateSummary(); scheduleReconnect(id, 'error');
+      };
+      v.play().catch(() => {});
+    }
+
+    function updateSummary() {
+      const total = cameraOrder.length;
+      const live = cameraOrder.filter(id => cams[id] && cams[id].live).length;
+      const dotClass = live >= 1 ? 'dot live' : (total > 0 ? 'dot warn' : 'dot');
+      document.getElementById('summary-dot').className = dotClass;
+      document.getElementById('summary-text').textContent = `${live}/${total} Live`;
+      document.getElementById('photo-cam-dot').className = dotClass;
+      document.getElementById('photo-cam-text').textContent = `${live}/${total} Live`;
+    }
+
+    // Sync camera list from both Android CameraRegistry (if in APK) and go2rtc /api/streams
+    async function syncCameras() {
+      try {
+        const res = await fetch('/api/streams', { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        const streamMap = await res.json();
+        document.getElementById('last-sync').textContent = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
+
+        let entries = [];
+        if (hasBridge) {
+          try { registryMeta = JSON.parse(window.AndroidApp.getCamerasJson() || '[]'); } catch { registryMeta = []; }
+          entries = registryMeta.map(m => ({
+            id: m.id, name: m.name, ip: m.ip, sd: m.id, hd: m.hdPath ? `${m.id}_hd` : null,
+            configured: Boolean(streamMap[m.id] || (m.hdPath && streamMap[`${m.id}_hd`])),
+            authRequired: Boolean(m.authRequired && !m.hasPassword), raw: m
+          }));
+        } else {
+          // Pure go2rtc mode (desktop / TV / remote viewer): group base + *_hd streams automatically
+          const keys = Object.keys(streamMap).filter(k => !k.endsWith('_hd')).sort();
+          entries = keys.map(k => ({
+            id: k, name: k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+            ip: '', sd: k, hd: streamMap[`${k}_hd`] ? `${k}_hd` : null,
+            configured: true, authRequired: false
+          }));
+        }
+
+        const activeIds = new Set(entries.map(e => e.id));
+        cameraOrder.filter(id => !activeIds.has(id)).forEach(id => {
+          stopCam(id); const el = document.getElementById(`card-${id}`); if (el) el.remove(); delete cams[id];
+        });
+        cameraOrder = entries.map(e => e.id);
+
+        entries.forEach(e => {
+          const prev = cams[e.id];
+          if (!prev) {
+            cams[e.id] = { ...e, live: false, pc: null, lastTime: 0, stallTicks: 0, retryCount: 0, retryTimer: null };
+            ensureCard(cams[e.id]);
+            if (e.configured) connectCam(e.id);
+            else if (e.authRequired) showAuthCard(e.id, e.raw);
+          } else {
+            const wasCfg = prev.configured;
+            Object.assign(prev, { name: e.name, ip: e.ip, hd: e.hd, configured: e.configured, authRequired: e.authRequired, raw: e.raw });
+            ensureCard(prev);
+            if (e.configured && !wasCfg) connectCam(e.id);
+            else if (!e.configured && e.authRequired) showAuthCard(e.id, e.raw);
+          }
+        });
+        updateGridClass();
+        updateSummary();
+        if (document.getElementById('cam-modal').classList.contains('open')) renderModalList();
+      } catch {
+        document.getElementById('summary-dot').className = 'dot err';
+        document.getElementById('summary-text').textContent = 'Offline';
+      }
+    }
+
+    function showAuthCard(id, meta) {
+      setCamState(id, 'warn', 'Credentials Needed', true, `
+        <h2>${escapeHtml(meta.name)} Needs Password</h2>
+        <p>Camera found at <code>${escapeHtml(meta.ip)}:${meta.port}</code>${meta.realm ? ` (${escapeHtml(meta.realm)})` : ''}.</p>
+        <button class="cta-btn" onclick="openCredsModal('${id}')">Set Credentials</button>`);
+    }
+
+    window.onCamerasUpdated = () => syncCameras();
+    window.onNativeHdClosed = () => setTimeout(() => cameraOrder.forEach(id => { if (cams[id] && cams[id].configured) connectCam(id); }), 450);
+
+    // Stall watchdog (20s tolerance, paused on Photo Frame)
+    setInterval(() => {
+      if (activeTab === 'photos') return;
+      cameraOrder.forEach(id => {
+        const c = cams[id]; if (!c || !c.configured || c.retryTimer) return;
+        const v = document.getElementById(`video-${id}`);
+        if (v && v.videoWidth > 0 && v.currentTime !== c.lastTime) {
+          c.lastTime = v.currentTime; c.stallTicks = 0; c.retryCount = 0;
+          if (!c.live) { c.live = true; setCamState(id, 'live', 'LIVE', false); updateSummary(); }
+        } else if (v) {
+          c.stallTicks++;
+          if (c.stallTicks >= 10) { c.stallTicks = 0; scheduleReconnect(id, 'stall'); }
+        }
+      });
+    }, 2000);
+
+    // -------- Camera Manager Modal --------
+    const modal = document.getElementById('cam-modal');
+    if (hasBridge) {
+      document.getElementById('btn-manage').style.display = 'inline-flex';
+      document.getElementById('btn-manage').addEventListener('click', () => { renderModalList(); modal.classList.add('open'); });
+      document.getElementById('btn-scan-empty').addEventListener('click', () => {
+        document.getElementById('empty-cams-desc').textContent = 'Scanning local network for ONVIF / RTSP cameras…';
+        window.AndroidApp.scanCameras(true);
+      });
+      document.getElementById('btn-add-empty').addEventListener('click', () => { renderModalList(); modal.classList.add('open'); });
+      document.getElementById('btn-modal-scan').addEventListener('click', (e) => {
+        e.currentTarget.textContent = 'Scanning…';
+        window.AndroidApp.scanCameras(true);
+        setTimeout(() => { document.getElementById('btn-modal-scan').textContent = 'Scan Network'; }, 6000);
+      });
+      document.getElementById('btn-modal-close').addEventListener('click', () => modal.classList.remove('open'));
+      document.getElementById('btn-save-cam').addEventListener('click', () => {
+        const obj = {
+          id: document.getElementById('f-ip').dataset.editId || ('cam_' + document.getElementById('f-ip').value.replace(/\./g, '_')),
+          name: document.getElementById('f-name').value.trim() || 'Camera',
+          ip: document.getElementById('f-ip').value.trim(),
+          port: parseInt(document.getElementById('f-port').value || '554', 10),
+          path: document.getElementById('f-path').value.trim() || '/stream1',
+          hdPath: document.getElementById('f-hdpath').value.trim(),
+          username: document.getElementById('f-user').value.trim(),
+          password: document.getElementById('f-pass').value,
+          enabled: true
+        };
+        if (!obj.ip) return alert('Enter a camera IP address.');
+        window.AndroidApp.saveCameraJson(JSON.stringify(obj));
+        delete document.getElementById('f-ip').dataset.editId;
+        ['f-name','f-ip','f-hdpath','f-user','f-pass'].forEach(i => document.getElementById(i).value = '');
+        modal.classList.remove('open');
+      });
+    } else {
+      document.getElementById('btn-scan-empty').style.display = 'none';
+      document.getElementById('btn-add-empty').style.display = 'none';
+      document.getElementById('empty-cams-desc').innerHTML = 'No streams configured on this <code>go2rtc</code> server. Run <code>python scripts/discover-cameras.py --write-config go2rtc.yaml</code> to auto-detect cameras.';
+    }
+
+    window.openCredsModal = (id) => {
+      const m = registryMeta.find(x => x.id === id); if (!m) return;
+      document.getElementById('f-ip').dataset.editId = m.id;
+      document.getElementById('f-name').value = m.name;
+      document.getElementById('f-ip').value = m.ip;
+      document.getElementById('f-port').value = m.port;
+      document.getElementById('f-path').value = m.path;
+      document.getElementById('f-hdpath').value = m.hdPath || '';
+      document.getElementById('f-user').value = m.username || 'admin';
+      document.getElementById('f-pass').value = '';
+      renderModalList(); modal.classList.add('open');
+    };
+
+    function renderModalList() {
+      const box = document.getElementById('modal-cam-list');
+      if (!registryMeta.length) { box.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">No cameras saved yet. Tap Scan Network above.</div>'; return; }
+      box.innerHTML = registryMeta.map(m => `
+        <div class="cam-list-row">
+          <div><strong>${escapeHtml(m.name)}</strong> <span style="color:var(--muted)">(${escapeHtml(m.ip)}:${m.port}${escapeHtml(m.path)})</span></div>
+          <div style="display:flex;gap:6px;">
+            <button class="ctrl" onclick="openCredsModal('${m.id}')">Edit</button>
+            <button class="ctrl" onclick="window.AndroidApp.deleteCamera('${m.id}')">Delete</button>
+          </div>
+        </div>`).join('');
+    }
+
+    // -------- Photo Frame Slideshow --------
+    const intervals = [5, 10, 15, 30, 60];
+    const fitModes = ['smart', 'fit', 'fill'];
+    let intervalSec = parseInt(localStorage.getItem('pf_interval') || '15', 10);
+    let shuffleOn = localStorage.getItem('pf_shuffle') === '1';
+    let fitMode = localStorage.getItem('pf_fit_v2') || 'smart';
+    let isPlaying = true, photoList = [], photoIndex = 0, frontSlot = 'a', slideTimer = null;
+    let photoMeta = { source: 'local', localCount: 0, gphotosCount: 0, gphotosUrls: [], gphotosUrl: '' };
+
+    function renderPhotoToolbar() {
+      document.getElementById('btn-interval').textContent = `${intervalSec}s`;
+      const sh = document.getElementById('btn-shuffle'); sh.textContent = shuffleOn ? 'Shuffle' : 'Order'; sh.classList.toggle('active', shuffleOn);
+      const ft = document.getElementById('btn-fit'); ft.textContent = fitMode === 'smart' ? 'Smart' : (fitMode === 'fit' ? 'Fit' : 'Fill'); ft.classList.toggle('active', fitMode === 'smart');
+      const pp = document.getElementById('btn-playpause'); pp.textContent = isPlaying ? 'Pause' : 'Play'; pp.classList.toggle('active', isPlaying);
+      document.getElementById('btn-src-local').textContent = `Local (${photoMeta.localCount})`;
+      document.getElementById('btn-src-gphotos').textContent = `Google Photos (${photoMeta.gphotosCount})`;
+      document.getElementById('btn-src-local').classList.toggle('active', photoMeta.source === 'local');
+      document.getElementById('btn-src-gphotos').classList.toggle('active', photoMeta.source === 'gphotos');
+    }
+    function applyFitClass() { const pv = document.getElementById('photo-view'); pv.classList.remove('mode-smart','mode-fit','mode-fill'); pv.classList.add(`mode-${fitMode}`); }
+    function buildPhotoList() {
+      let arr = [];
+      if (photoMeta.source === 'gphotos' && photoMeta.gphotosUrls.length) arr = photoMeta.gphotosUrls.slice();
+      else if (photoMeta.localCount > 0) for (let i = 0; i < photoMeta.localCount; i++) arr.push(`/local-photo/${i}`);
+      else if (photoMeta.gphotosUrls.length) arr = photoMeta.gphotosUrls.slice();
+      if (shuffleOn && arr.length > 1) for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+      return arr;
+    }
+    function showSlide(idx) {
+      const empty = document.getElementById('photo-empty');
+      if (!photoList.length) { empty.classList.remove('hidden'); document.body.classList.remove('hud-hidden'); return; }
+      empty.classList.add('hidden');
+      photoIndex = ((idx % photoList.length) + photoList.length) % photoList.length;
+      const url = photoList[photoIndex], nextSlot = frontSlot === 'a' ? 'b' : 'a';
+      const nLayer = document.getElementById(`slide-${nextSlot}`), cLayer = document.getElementById(`slide-${frontSlot}`);
+      const nBg = document.getElementById(`slide-${nextSlot}-bg`), nFg = document.getElementById(`slide-${nextSlot}-fg`);
+      nLayer.classList.remove('visible');
+      nFg.onload = () => requestAnimationFrame(() => { nLayer.classList.add('visible'); cLayer.classList.remove('visible'); frontSlot = nextSlot; if (photoList.length > 1) new Image().src = photoList[(photoIndex + 1) % photoList.length]; });
+      nFg.onerror = () => { if (photoList.length > 1) setTimeout(() => showSlide(photoIndex + 1), 600); };
+      nBg.src = url; nFg.src = url;
+    }
+    function restartSlideTimer() { if (slideTimer) clearInterval(slideTimer); slideTimer = isPlaying && photoList.length > 1 ? setInterval(() => { if (activeTab === 'photos') showSlide(photoIndex + 1); }, intervalSec * 1000) : null; }
+    function refreshPhotoState() {
+      if (hasBridge) { try { photoMeta = JSON.parse(window.AndroidApp.getPhotosJson()); } catch {} }
+      renderPhotoToolbar(); applyFitClass();
+      const prev = photoList.length; photoList = buildPhotoList();
+      if (photoList.length === 0 || prev === 0 || photoIndex >= photoList.length) showSlide(0);
+      restartSlideTimer();
+    }
+    window.onPhotosUpdated = () => refreshPhotoState();
+    const pickFolder = () => hasBridge ? window.AndroidApp.pickPhotoFolder() : alert('Open inside the Android Hub app to pick a local folder.');
+    const pickGphotos = () => { if (!hasBridge) return alert('Open inside the Android Hub app to add a Google Photos album.'); const u = prompt('Paste a Google Photos shared album link (https://photos.app.goo.gl/...):', photoMeta.gphotosUrl || ''); if (u !== null) window.AndroidApp.setGooglePhotosAlbum(u); };
+    document.getElementById('btn-pick-folder').addEventListener('click', pickFolder);
+    document.getElementById('btn-pick-folder-empty').addEventListener('click', pickFolder);
+    document.getElementById('btn-gphotos-link').addEventListener('click', pickGphotos);
+    document.getElementById('btn-gphotos-empty').addEventListener('click', pickGphotos);
+    document.getElementById('btn-src-local').addEventListener('click', () => hasBridge && window.AndroidApp.setPhotoSource('local'));
+    document.getElementById('btn-src-gphotos').addEventListener('click', () => hasBridge && window.AndroidApp.setPhotoSource('gphotos'));
+    document.getElementById('btn-prev').addEventListener('click', () => { showSlide(photoIndex - 1); restartSlideTimer(); showHudTemporarily(); });
+    document.getElementById('btn-next').addEventListener('click', () => { showSlide(photoIndex + 1); restartSlideTimer(); showHudTemporarily(); });
+    document.getElementById('btn-playpause').addEventListener('click', () => { isPlaying = !isPlaying; renderPhotoToolbar(); restartSlideTimer(); showHudTemporarily(); });
+    document.getElementById('btn-interval').addEventListener('click', () => { intervalSec = intervals[(intervals.indexOf(intervalSec) + 1) % intervals.length]; localStorage.setItem('pf_interval', String(intervalSec)); renderPhotoToolbar(); restartSlideTimer(); showHudTemporarily(); });
+    document.getElementById('btn-shuffle').addEventListener('click', () => { shuffleOn = !shuffleOn; localStorage.setItem('pf_shuffle', shuffleOn ? '1' : '0'); photoList = buildPhotoList(); renderPhotoToolbar(); showSlide(0); restartSlideTimer(); showHudTemporarily(); });
+    document.getElementById('btn-fit').addEventListener('click', () => { fitMode = fitModes[(fitModes.indexOf(fitMode) + 1) % fitModes.length]; localStorage.setItem('pf_fit_v2', fitMode); renderPhotoToolbar(); applyFitClass(); showHudTemporarily(); });
+    document.getElementById('btn-refresh-photos').addEventListener('click', () => { hasBridge && window.AndroidApp.refreshPhotos(); showHudTemporarily(); });
+    if (hasBridge) setInterval(() => window.AndroidApp.refreshPhotos(), 6 * 60 * 60 * 1000);
+
+    setInterval(() => {
+      const o = [[0,0],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+      shiftIdx = (shiftIdx + 1) % o.length;
+      document.getElementById('app').style.transform = `translate(${o[shiftIdx][0]}px, ${o[shiftIdx][1]}px)`;
+    }, 5 * 60 * 1000);
+
+    renderPhotoToolbar();
+    applyFitClass();
+    setTab(activeTab);
+    syncCameras();
+    setInterval(syncCameras, 5000);
+  </script>
+</body>
+</html>

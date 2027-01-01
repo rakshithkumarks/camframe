@@ -1,0 +1,26 @@
+# Android SDK / build artifacts
+android/sdk/
+android/out/
+android/bin/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.dex
+*.class
+
+# go2rtc binaries
+go2rtc
+go2rtc.exe
+go2rtc_*.exe
+*.so
+
+# Local configs with real camera credentials / IPs
+config/go2rtc.yaml
+config/go2rtc-tablet.yaml
+go2rtc.yaml
+go2rtc-tablet.yaml
+
+# OS / editor
+.DS_Store
+Thumbs.db
