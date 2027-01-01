@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#070b14" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <title>Home Hub</title>
+  <title>camframe</title>
   <style>
     :root {
       --bg: #070b14;
@@ -57,7 +59,8 @@
       border: 1px solid var(--border); border-radius: 16px;
     }
 
-    .clock-group { display: flex; align-items: baseline; gap: 10px; flex-shrink: 0; }
+    .clock-group { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; display: block; }
     #clock { font-size: clamp(1.45rem, 2.8vw, 2.25rem); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
     #ampm { font-size: clamp(0.75rem, 1.1vw, 0.95rem); color: var(--accent); font-weight: 600; margin-left: 3px; }
     .date-stack { display: flex; flex-direction: column; gap: 1px; }
@@ -244,6 +247,7 @@
   <div id="app">
     <header>
       <div class="clock-group">
+        <img src="/favicon.svg" alt="camframe" class="brand-mark" />
         <div><span id="clock">--:--:--</span><span id="ampm">--</span></div>
         <div class="date-stack">
           <span id="date">Loading…</span>

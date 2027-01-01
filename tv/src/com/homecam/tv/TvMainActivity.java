@@ -79,7 +79,7 @@ public class TvMainActivity extends Activity {
         webView.setVisibility(View.INVISIBLE);
 
         statusText = new TextView(this);
-        statusText.setText("Finding Home Hub on port 1984…");
+        statusText.setText("Finding camframe hub on port 1984…");
         statusText.setTextColor(Color.parseColor("#F1F5F9"));
         statusText.setTextSize(22f);
         statusText.setGravity(Gravity.CENTER);
@@ -118,7 +118,7 @@ public class TvMainActivity extends Activity {
                 });
             } else {
                 handler.post(() -> {
-                    statusText.setText("Could not find Home Hub (port 1984).\nMake sure Home Hub is running on your tablet or server.\nRetrying in 5s…");
+                    statusText.setText("Could not find camframe hub (port 1984).\nMake sure camframe is running on your tablet or server.\nRetrying in 5s…");
                     handler.postDelayed(this::findHubAndLoad, 5000);
                 });
             }

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 280" width="960" height="280" role="img" aria-label="camframe logo">
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1221"/>
+      <stop offset="55%" stop-color="#0A101E"/>
+      <stop offset="100%" stop-color="#070B14"/>
+    </linearGradient>
+    <radialGradient id="heroGlow" cx="22%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#0EA5E9" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heroGreenGlow" cx="28%" cy="32%" r="22%">
+      <stop offset="0%" stop-color="#22C55E" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#22C55E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="lGlass" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0B1120"/>
+    </linearGradient>
+    <linearGradient id="lBracket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="lRing" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="40%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <radialGradient id="lOptic" cx="38%" cy="36%" r="60%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.65"/>
+      <stop offset="60%" stop-color="#0369A1" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Card Canvas -->
+  <rect x="1" y="1" width="958" height="278" rx="32" fill="url(#heroBg)" stroke="url(#borderGrad)" stroke-width="2"/>
+  <rect x="1" y="1" width="958" height="278" rx="32" fill="url(#heroGlow)"/>
+  <rect x="1" y="1" width="958" height="278" rx="32" fill="url(#heroGreenGlow)"/>
+
+  <!-- Icon Mark (scaled to 156x156 centered vertically at y=62..218) -->
+  <g transform="translate(118, 62) scale(0.609375)">
+    <rect x="16" y="16" width="224" height="224" rx="56" fill="url(#lGlass)" stroke="#475569" stroke-width="2.5" stroke-opacity="0.45"/>
+    <g fill="none" stroke="url(#lBracket)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M98,16 H72 A56,56 0 0,0 16,72 V98"/>
+      <path d="M158,16 H184 A56,56 0 0,1 240,72 V98"/>
+      <path d="M240,158 V184 A56,56 0 0,1 184,240 H158"/>
+      <path d="M98,240 H72 A56,56 0 0,1 16,184 V158"/>
+    </g>
+    <circle cx="128" cy="128" r="60" fill="#070B14" stroke="url(#lRing)" stroke-width="14"/>
+    <circle cx="128" cy="128" r="39" fill="url(#lOptic)"/>
+    <circle cx="128" cy="128" r="24" fill="#050811" stroke="#0EA5E9" stroke-width="2" stroke-opacity="0.4"/>
+    <circle cx="128" cy="128" r="11" fill="#020617"/>
+    <circle cx="110" cy="110" r="9.5" fill="#F8FAFC" opacity="0.92"/>
+    <circle cx="143" cy="143" r="4" fill="#7DD3FC" opacity="0.72"/>
+    <circle cx="195" cy="61" r="19" fill="#22C55E" opacity="0.26"/>
+    <circle cx="195" cy="61" r="10.5" fill="#22C55E"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text x="314" y="158" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="108" letter-spacing="-4">
+    <tspan font-weight="700" fill="#F8FAFC">cam</tspan><tspan font-weight="400" fill="#38BDF8">frame</tspan>
+  </text>
+
+  <!-- Subtle Subtitle -->
+  <text x="320" y="204" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="22" font-weight="500" letter-spacing="3.2" fill="#94A3B8">MULTI-CAMERA HUB  ·  SMART PHOTO FRAME</text>
+</svg>

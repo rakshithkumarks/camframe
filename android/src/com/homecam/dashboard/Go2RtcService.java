@@ -71,6 +71,9 @@ public class Go2RtcService extends Service {
         if (!wwwDir.exists()) wwwDir.mkdirs();
         copyAsset("www/index.html", new File(wwwDir, "index.html"));
         copyAsset("www/manifest.json", new File(wwwDir, "manifest.json"));
+        copyAsset("www/favicon.svg", new File(wwwDir, "favicon.svg"));
+        copyAsset("www/icon-192.png", new File(wwwDir, "icon-192.png"));
+        copyAsset("www/icon-512.png", new File(wwwDir, "icon-512.png"));
     }
 
     private void copyAsset(String assetPath, File outFile) {
@@ -132,7 +135,7 @@ public class Go2RtcService extends Service {
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "Home Cameras Service", NotificationManager.IMPORTANCE_LOW);
+                    CHANNEL_ID, "camframe Service", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("Keeps local camera hub running");
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
@@ -147,7 +150,7 @@ public class Go2RtcService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        return b.setContentTitle("Home Hub")
+        return b.setContentTitle("camframe")
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_camera)
                 .setContentIntent(pi)

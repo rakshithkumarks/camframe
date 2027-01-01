@@ -1,4 +1,8 @@
-# camframe — Multi-Camera Hub & Smart Photo Frame
+<p align="center">
+  <img src="assets/brand/camframe-logo-banner.png" alt="camframe" width="640" />
+</p>
+
+<h1 align="center">camframe — Multi-Camera Hub &amp; Smart Photo Frame</h1>
 
 An always-on, self-hosted local camera hub and smart photo frame powered by [`go2rtc`](https://github.com/AlexxIT/go2rtc). Turn any spare Android tablet into a 24/7 display that:
 
@@ -68,6 +72,8 @@ flowchart LR
 ## Repository Layout
 
 ```text
+├── assets/
+│   └── brand/                # Logo banner, app icons, SVG mark & favicon
 ├── android/                  # Standalone Android Hub APK source (embeds go2rtc arm64)
 │   ├── AndroidManifest.xml
 │   ├── RepackApk.java        # Normalizes asset slashes & stores .so uncompressed (ZIP STORE)
