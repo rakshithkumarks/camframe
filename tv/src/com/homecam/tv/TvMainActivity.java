@@ -3,24 +3,29 @@ package com.homecam.tv;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -48,7 +53,7 @@ public class TvMainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean loaded = false;
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -69,6 +74,7 @@ public class TvMainActivity extends Activity {
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         webView.setWebChromeClient(new WebChromeClient());
+        webView.addJavascriptInterface(new TvMediaBridge(), "TvMedia");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
@@ -236,5 +242,38 @@ public class TvMainActivity extends Activity {
     protected void onDestroy() {
         if (webView != null) webView.destroy();
         super.onDestroy();
+    }
+
+    private class TvMediaBridge {
+        @JavascriptInterface
+        public void mediaControl(String action) {
+            int code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            if ("next".equals(action)) code = KeyEvent.KEYCODE_MEDIA_NEXT;
+            else if ("prev".equals(action)) code = KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            else if ("pause".equals(action)) code = KeyEvent.KEYCODE_MEDIA_PAUSE;
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            long now = SystemClock.uptimeMillis();
+            am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0));
+            am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0));
+        }
+
+        @JavascriptInterface
+        public void openMusicApp(String app) {
+            String pkg = "spotify".equals(app) ? "com.spotify.music"
+                    : "amazon".equals(app) ? "com.amazon.mp3"
+                    : "ytmusic".equals(app) ? "com.google.android.apps.youtube.music" : null;
+            if (pkg == null) return;
+            final String label = "spotify".equals(app) ? "Spotify"
+                    : "amazon".equals(app) ? "Amazon Music" : "YouTube Music";
+            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+            } else {
+                handler.post(() -> Toast.makeText(
+                        TvMainActivity.this, label + " is not installed on this TV.", Toast.LENGTH_SHORT).show());
+            }
+        }
     }
 }

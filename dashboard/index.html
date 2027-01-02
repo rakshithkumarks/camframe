@@ -241,6 +241,35 @@
       background: #070b14; color: var(--text); font-size: 0.82rem;
     }
     .form-grid .full { grid-column: 1 / -1; }
+
+    /* Music Drawer Modal */
+    .music-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(3, 6, 12, 0.72); backdrop-filter: blur(8px);
+      padding: 16px;
+    }
+    .music-backdrop.open { display: flex; }
+    .music-modal {
+      width: min(560px, 100%); max-height: 90vh; overflow-y: auto;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 20px; padding: 18px 20px;
+      display: flex; flex-direction: column; gap: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .music-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .music-head h3 { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .music-section { display: flex; flex-direction: column; gap: 9px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .music-label { font-size: 0.74rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .station-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .music-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .music-input {
+      flex: 1; min-width: 180px; padding: 8px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: #070b14; color: var(--text); font-size: 0.82rem;
+    }
+    .music-vol { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .music-note { font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
   </style>
 </head>
 <body>
@@ -316,6 +345,7 @@
         <button class="ctrl" id="btn-interval">15s</button>
         <button class="ctrl" id="btn-shuffle">Order</button>
         <button class="ctrl active" id="btn-fit">Smart</button>
+        <button class="ctrl" id="btn-music">Music</button>
         <button class="ctrl" id="btn-refresh-photos">↻</button>
       </div>
 
@@ -365,6 +395,45 @@
       </div>
     </div>
   </div>
+
+  <div class="music-backdrop" id="music-modal" role="dialog" aria-modal="true" aria-label="Background Music">
+    <div class="music-modal">
+      <div class="music-head">
+        <h3>Background Music <span class="pill" style="font-size:0.7rem;padding:3px 9px;"><span class="dot" id="music-dot"></span><span id="music-status">Idle</span></span></h3>
+        <button class="ctrl" id="btn-music-close">Close</button>
+      </div>
+
+      <div class="music-section">
+        <span class="music-label">Ambient &amp; Radio Streams</span>
+        <div class="station-grid" id="music-stations"></div>
+        <div class="music-row">
+          <input class="music-input" id="music-custom-url" type="url" placeholder="Paste any MP3/AAC radio stream URL (https://…)" />
+          <button class="ctrl" id="btn-music-custom">Play URL</button>
+        </div>
+        <div class="music-row">
+          <button class="ctrl" id="btn-music-toggle">Play</button>
+          <button class="ctrl" id="btn-music-stop">Stop</button>
+          <span class="music-note" style="margin-left:4px;">Vol</span>
+          <input class="music-vol" id="music-vol" type="range" min="0" max="1" step="0.05" value="0.6" />
+        </div>
+      </div>
+
+      <div class="music-section">
+        <span class="music-label">Spotify / Amazon Music (Background App)</span>
+        <div class="music-row">
+          <button class="ctrl" id="btn-ext-prev">‹ Prev</button>
+          <button class="ctrl" id="btn-ext-play">Play / Pause</button>
+          <button class="ctrl" id="btn-ext-next">Next ›</button>
+        </div>
+        <div class="music-row" id="music-app-launchers">
+          <button class="ctrl" id="btn-open-spotify">Open Spotify</button>
+          <button class="ctrl" id="btn-open-amazon">Open Amazon Music</button>
+        </div>
+        <p class="music-note" id="music-ext-note">Start a playlist in Spotify or Amazon Music, then return to camframe — use the controls above to play, pause, or skip while photos play.</p>
+      </div>
+    </div>
+  </div>
+  <audio id="radio-audio" preload="none" crossorigin="anonymous"></audio>
 
   <script>
     const BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -917,6 +986,126 @@
     setTab(activeTab);
     syncCameras();
     setInterval(syncCameras, 5000);
+    // Background Music: Radio Streams + External App Media Controls
+    (() => {
+      const STATIONS = [
+        { name: 'Groove Salad', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
+        { name: 'Drone Zone', url: 'https://ice1.somafm.com/dronezone-128-mp3' },
+        { name: 'Lush', url: 'https://ice1.somafm.com/lush-128-mp3' },
+        { name: 'Deep Space', url: 'https://ice1.somafm.com/deepspaceone-128-mp3' },
+        { name: 'Secret Agent', url: 'https://ice1.somafm.com/secretagent-128-mp3' }
+      ];
+      const audio = document.getElementById('radio-audio');
+      const modal = document.getElementById('music-modal');
+      const btnOpen = document.getElementById('btn-music');
+      const btnClose = document.getElementById('btn-music-close');
+      const btnToggle = document.getElementById('btn-music-toggle');
+      const btnStop = document.getElementById('btn-music-stop');
+      const volEl = document.getElementById('music-vol');
+      const customEl = document.getElementById('music-custom-url');
+      const stationsEl = document.getElementById('music-stations');
+      const dotEl = document.getElementById('music-dot');
+      const statusEl = document.getElementById('music-status');
+      const mediaBridge = (window.AndroidApp && typeof window.AndroidApp.mediaControl === 'function')
+        ? window.AndroidApp
+        : (window.TvMedia && typeof window.TvMedia.mediaControl === 'function')
+          ? window.TvMedia
+          : null;
+
+      let currentUrl = localStorage.getItem('pf_radio_url') || STATIONS[0].url;
+      let currentName = localStorage.getItem('pf_radio_name') || STATIONS[0].name;
+      let savedVol = parseFloat(localStorage.getItem('pf_radio_vol') || '0.6');
+      if (isNaN(savedVol)) savedVol = 0.6;
+      audio.volume = savedVol;
+      volEl.value = String(savedVol);
+      customEl.value = STATIONS.some(s => s.url === currentUrl) ? '' : currentUrl;
+
+      function setRadioUi(state, text) {
+        dotEl.className = 'dot' + (state === 'live' ? ' live' : state === 'warn' ? ' warn' : state === 'err' ? ' err' : '');
+        statusEl.textContent = text;
+        const playing = state === 'live' || state === 'warn';
+        btnToggle.textContent = playing ? 'Pause' : 'Play';
+        btnOpen.classList.toggle('active', playing);
+        btnOpen.textContent = playing ? `♪ ${currentName}` : 'Music';
+        Array.from(stationsEl.querySelectorAll('button')).forEach(b => {
+          b.classList.toggle('active', b.dataset.url === currentUrl);
+        });
+      }
+
+      function playStation(url, name) {
+        currentUrl = url;
+        currentName = name || 'Custom Stream';
+        localStorage.setItem('pf_radio_url', currentUrl);
+        localStorage.setItem('pf_radio_name', currentName);
+        if (mediaBridge) { try { mediaBridge.mediaControl('pause'); } catch {} }
+        audio.src = currentUrl;
+        setRadioUi('warn', 'Buffering…');
+        audio.play().catch(() => setRadioUi('err', 'Tap Play'));
+      }
+
+      function stopRadio() {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+        setRadioUi('', 'Idle');
+      }
+
+      STATIONS.forEach(st => {
+        const b = document.createElement('button');
+        b.className = 'ctrl';
+        b.textContent = st.name;
+        b.dataset.url = st.url;
+        b.addEventListener('click', () => playStation(st.url, st.name));
+        stationsEl.appendChild(b);
+      });
+
+      audio.addEventListener('playing', () => setRadioUi('live', currentName));
+      audio.addEventListener('waiting', () => setRadioUi('warn', 'Buffering…'));
+      audio.addEventListener('pause', () => { if (!audio.ended && audio.src) setRadioUi('', 'Paused'); });
+      audio.addEventListener('error', () => { if (audio.src) setRadioUi('err', 'Stream error'); });
+
+      btnOpen.addEventListener('click', (e) => { e.stopPropagation(); modal.classList.add('open'); showHudTemporarily(); });
+      btnClose.addEventListener('click', () => modal.classList.remove('open'));
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+      btnToggle.addEventListener('click', () => {
+        if (!audio.paused && audio.src) { audio.pause(); }
+        else { playStation(currentUrl, currentName); }
+      });
+      btnStop.addEventListener('click', stopRadio);
+      document.getElementById('btn-music-custom').addEventListener('click', () => {
+        const u = customEl.value.trim();
+        if (u) playStation(u, 'Custom');
+      });
+      volEl.addEventListener('input', () => {
+        const v = parseFloat(volEl.value);
+        audio.volume = v;
+        localStorage.setItem('pf_radio_vol', String(v));
+      });
+
+      if (!mediaBridge) {
+        document.getElementById('music-app-launchers').style.display = 'none';
+        document.getElementById('music-ext-note').textContent =
+          'Background app controls work inside the camframe Android tablet and TV apps. In a browser, use the built-in radio streams above.';
+      }
+      const sendMedia = (action) => {
+        if (!mediaBridge) return;
+        stopRadio();
+        try { mediaBridge.mediaControl(action); } catch {}
+      };
+      document.getElementById('btn-ext-prev').addEventListener('click', () => sendMedia('prev'));
+      document.getElementById('btn-ext-play').addEventListener('click', () => sendMedia('play_pause'));
+      document.getElementById('btn-ext-next').addEventListener('click', () => sendMedia('next'));
+      document.getElementById('btn-open-spotify').addEventListener('click', () => {
+        stopRadio();
+        if (mediaBridge) try { mediaBridge.openMusicApp('spotify'); } catch {}
+      });
+      document.getElementById('btn-open-amazon').addEventListener('click', () => {
+        stopRadio();
+        if (mediaBridge) try { mediaBridge.openMusicApp('amazon'); } catch {}
+      });
+
+      setRadioUi('', 'Idle');
+    })();
   </script>
 </body>
 </html>

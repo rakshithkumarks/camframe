@@ -10,14 +10,17 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
@@ -528,5 +531,36 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getPhotosJson() { return PhotoLibrary.buildStatusJson(MainActivity.this); }
+
+        @JavascriptInterface
+        public void mediaControl(String action) {
+            int code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+            if ("next".equals(action)) code = KeyEvent.KEYCODE_MEDIA_NEXT;
+            else if ("prev".equals(action)) code = KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            else if ("pause".equals(action)) code = KeyEvent.KEYCODE_MEDIA_PAUSE;
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            long now = SystemClock.uptimeMillis();
+            am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0));
+            am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0));
+        }
+
+        @JavascriptInterface
+        public void openMusicApp(String app) {
+            String pkg = "spotify".equals(app) ? "com.spotify.music"
+                    : "amazon".equals(app) ? "com.amazon.mp3"
+                    : "ytmusic".equals(app) ? "com.google.android.apps.youtube.music" : null;
+            if (pkg == null) return;
+            final String label = "spotify".equals(app) ? "Spotify"
+                    : "amazon".equals(app) ? "Amazon Music" : "YouTube Music";
+            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(launch);
+            } else {
+                runOnUiThread(() -> android.widget.Toast.makeText(
+                        MainActivity.this, label + " is not installed on this device.", android.widget.Toast.LENGTH_SHORT).show());
+            }
+        }
     }
 }
