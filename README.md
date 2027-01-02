@@ -84,7 +84,8 @@ flowchart LR
 │       ├── CameraRegistry.java
 │       ├── Go2RtcService.java
 │       ├── MainActivity.java
-│       └── PhotoLibrary.java
+│       ├── PhotoLibrary.java
+│       └── PhotoServer.java
 ├── tv/                       # Lightweight Android TV / Google TV Leanback viewer APK
 │   ├── AndroidManifest.xml
 │   ├── build-tv-apk.ps1

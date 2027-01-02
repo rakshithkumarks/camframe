@@ -26,6 +26,7 @@ public class Go2RtcService extends Service {
 
     private final AtomicBoolean running = new AtomicBoolean(false);
     private Process go2rtcProc;
+    private PhotoServer photoServer;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
     private Thread serverThread;
@@ -58,6 +59,8 @@ public class Go2RtcService extends Service {
 
         extractAssets();
         CameraRegistry.writeConfig(this);
+        photoServer = new PhotoServer(this);
+        photoServer.start();
         startLoops();
     }
 
@@ -161,6 +164,7 @@ public class Go2RtcService extends Service {
     @Override
     public void onDestroy() {
         running.set(false);
+        if (photoServer != null) { photoServer.stop(); photoServer = null; }
         if (go2rtcProc != null) { go2rtcProc.destroy(); go2rtcProc = null; }
         if (watchdogThread != null) watchdogThread.interrupt();
         if (serverThread != null) serverThread.interrupt();

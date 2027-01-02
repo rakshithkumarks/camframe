@@ -644,17 +644,25 @@
     function playMp4(id, stream) {
       const c = cams[id]; stopCam(id, true);
       const v = document.getElementById(`video-${id}`); if (!v) return;
+      const isHdAttempt = stream === c.hd && c.sd && c.sd !== c.hd;
+      let fallbackTimer = null;
       v.src = `/api/stream.mp4?src=${encodeURIComponent(stream)}&_=${Date.now()}`;
+      if (isHdAttempt) {
+        fallbackTimer = setTimeout(() => { if (!c.live) playMp4(id, c.sd); }, 6000);
+      }
       v.onplaying = () => {
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
         c.live = true; c.retryCount = 0;
         if (c.retryTimer) { clearTimeout(c.retryTimer); c.retryTimer = null; }
         setCamState(id, 'live', 'LIVE', false);
-        document.getElementById(`stats-${id}`).textContent = `${quality.toUpperCase()} • MP4`;
+        document.getElementById(`stats-${id}`).textContent = `${stream === c.hd ? 'HD' : 'SD'} • MP4`;
         updateSummary();
       };
       v.onwaiting = () => { if (c.live) { document.getElementById(`dot-${id}`).className = 'dot warn'; document.getElementById(`status-${id}`).textContent = 'Buffering…'; } };
-      v.onended = () => { c.live = false; updateSummary(); scheduleReconnect(id, 'ended'); };
+      v.onended = () => { if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; } c.live = false; updateSummary(); scheduleReconnect(id, 'ended'); };
       v.onerror = () => {
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        if (isHdAttempt) { playMp4(id, c.sd); return; }
         c.live = false;
         setCamState(id, 'warn', 'Reconnecting…', true, `<div class="spinner"></div><h2>Reconnecting to ${escapeHtml(c.name)}…</h2>`);
         updateSummary(); scheduleReconnect(id, 'error');
@@ -840,10 +848,11 @@
       document.getElementById('btn-src-gphotos').classList.toggle('active', photoMeta.source === 'gphotos');
     }
     function applyFitClass() { const pv = document.getElementById('photo-view'); pv.classList.remove('mode-smart','mode-fit','mode-fill'); pv.classList.add(`mode-${fitMode}`); }
+    const photoApiBase = hasBridge ? '' : `${location.protocol}//${location.hostname}:1985`;
     function buildPhotoList() {
       let arr = [];
       if (photoMeta.source === 'gphotos' && photoMeta.gphotosUrls.length) arr = photoMeta.gphotosUrls.slice();
-      else if (photoMeta.localCount > 0) for (let i = 0; i < photoMeta.localCount; i++) arr.push(`/local-photo/${i}`);
+      else if (photoMeta.localCount > 0) for (let i = 0; i < photoMeta.localCount; i++) arr.push(`${photoApiBase}/local-photo/${i}`);
       else if (photoMeta.gphotosUrls.length) arr = photoMeta.gphotosUrls.slice();
       if (shuffleOn && arr.length > 1) for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
       return arr;
@@ -862,8 +871,18 @@
       nBg.src = url; nFg.src = url;
     }
     function restartSlideTimer() { if (slideTimer) clearInterval(slideTimer); slideTimer = isPlaying && photoList.length > 1 ? setInterval(() => { if (activeTab === 'photos') showSlide(photoIndex + 1); }, intervalSec * 1000) : null; }
-    function refreshPhotoState() {
+    async function refreshPhotoState() {
       if (hasBridge) { try { photoMeta = JSON.parse(window.AndroidApp.getPhotosJson()); } catch {} }
+      else {
+        try {
+          const res = await fetch(`${photoApiBase}/photos.json`, { cache: 'no-store' });
+          if (res.ok) photoMeta = await res.json();
+        } catch {}
+        if (!photoMeta.localCount && !(photoMeta.gphotosUrls && photoMeta.gphotosUrls.length)) {
+          document.getElementById('photo-empty-desc').innerHTML =
+            'No photo album configured on the hub yet. Open <strong>camframe</strong> on your tablet to pick a local folder or paste a Google Photos shared album link.';
+        }
+      }
       renderPhotoToolbar(); applyFitClass();
       const prev = photoList.length; photoList = buildPhotoList();
       if (photoList.length === 0 || prev === 0 || photoIndex >= photoList.length) showSlide(0);
